@@ -2,52 +2,101 @@ package com.fabiancg.persistenciaroomsqlite
 
 import com.fabiancg.persistenciaroomsqlite.logic.AsistenteIALogic
 import com.fabiancg.persistenciaroomsqlite.logic.ContextoAsistente
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Pruebas unitarias locales (Módulo 1 / JUnit4) que se ejecutan en la JVM sin emulador.
+ * Validan la lógica del Asistente Virtual ESFOCAR, modelo de datos y reglas de negocio.
+ */
 class AsistenteIALogicTest {
 
-    private val contextoBase = ContextoAsistente(
-        nombreUsuario = "Cristobal",
+    private val contextoDocente = ContextoAsistente(
+        nombreUsuario = "Carlos Gomez",
+        rolUsuario = "Docente",
+        totalDocumentos = 5,
+        alertasSinLeer = 2,
+        totalRetroalimentaciones = 3,
+        ultimoDocumento = "Rubrica Tiro Policial 2026.pdf",
+        ultimaEvaluacion = "Instruccion Policial"
+    )
+
+    private val contextoAlumno = ContextoAsistente(
+        nombreUsuario = "Juan Perez",
         rolUsuario = "Alumno",
         totalDocumentos = 3,
-        alertasSinLeer = 2,
+        alertasSinLeer = 0,
         totalRetroalimentaciones = 1,
-        ultimoDocumento = "Rubrica_DSY1105.pdf",
-        ultimaEvaluacion = "DSY1105 - Prueba 3"
+        ultimoDocumento = "Manual de Procedimientos.docx",
+        ultimaEvaluacion = "Tiro Policial"
     )
 
     @Test
-    fun saludo_incluyeNombreYResumen() {
-        val resp = AsistenteIALogic.generarRespuesta("Hola", contextoBase)
-        assertTrue(resp.contains("Cristobal"))
-        assertTrue(resp.contains("2 alerta"))
-        assertTrue(resp.contains("3 documento"))
+    fun consultaVacia_retornaMensajeDeAyuda() {
+        val respuesta = AsistenteIALogic.generarRespuesta("", contextoAlumno)
+        assertEquals("Escribe una consulta para poder ayudarte.", respuesta)
+
+        val respuestaEspacios = AsistenteIALogic.generarRespuesta("    ", contextoAlumno)
+        assertEquals("Escribe una consulta para poder ayudarte.", respuestaEspacios)
     }
 
     @Test
-    fun consultaAlertas_indicaCantidadPendiente() {
-        val resp = AsistenteIALogic.generarRespuesta("¿Tengo alertas pendientes?", contextoBase)
-        assertTrue(resp.contains("2 alerta"))
-        assertTrue(resp.contains("docentes como a alumnos"))
+    fun saludo_incluyeNombreYRolDelUsuario() {
+        val respuesta = AsistenteIALogic.generarRespuesta("hola buenas tardes", contextoDocente)
+        assertTrue(respuesta.contains("Carlos Gomez"))
+        assertTrue(respuesta.contains("Docente"))
+        assertTrue(respuesta.contains("alertas"))
     }
 
     @Test
-    fun consultaDocumentos_mencionaUltimoArchivo() {
-        val resp = AsistenteIALogic.generarRespuesta("¿Que documentos hay?", contextoBase)
-        assertTrue(resp.contains("Rubrica_DSY1105.pdf"))
+    fun consultaAlertas_conAlertasPendientes_informaCantidad() {
+        val respuesta = AsistenteIALogic.generarRespuesta("tengo alguna alerta pendiente?", contextoDocente)
+        assertTrue(respuesta.contains("2 alerta(s) sin leer"))
     }
 
     @Test
-    fun consultaRetroalimentacion_mencionaUltimaEvaluacionYNotaMinima() {
-        val resp = AsistenteIALogic.generarRespuesta("Ver retroalimentacion de prueba", contextoBase)
-        assertTrue(resp.contains("DSY1105 - Prueba 3"))
-        assertTrue(resp.contains("4.0"))
+    fun consultaAlertas_sinAlertas_informaQueNoHayPendientes() {
+        val respuesta = AsistenteIALogic.generarRespuesta("revisar mis alertas", contextoAlumno)
+        assertTrue(respuesta.contains("No tienes alertas pendientes por leer"))
     }
 
     @Test
-    fun consultaVacia_solicitaEscribirConsulta() {
-        val resp = AsistenteIALogic.generarRespuesta("   ", contextoBase)
-        assertTrue(resp.contains("Escribe una consulta"))
+    fun consultaDocumentos_docenteTienePermisosDeGestion() {
+        val respuesta = AsistenteIALogic.generarRespuesta("como puedo subir una rubrica en pdf?", contextoDocente)
+        assertTrue(respuesta.contains("Como Docente puedes subir y eliminar documentos"))
+        assertTrue(respuesta.contains("Rubrica Tiro Policial 2026.pdf"))
+    }
+
+    @Test
+    fun consultaDocumentos_alumnoSoloLectura() {
+        val respuesta = AsistenteIALogic.generarRespuesta("como veo los documentos?", contextoAlumno)
+        assertTrue(respuesta.contains("Como Alumno puedes abrir y revisar todos los PDF o Word"))
+        assertTrue(respuesta.contains("Manual de Procedimientos.docx"))
+    }
+
+    @Test
+    fun consultaEvaluacionesYRetroalimentacion_muestraContextoCorrecto() {
+        val respuesta = AsistenteIALogic.generarRespuesta("que notas o retroalimentacion tengo?", contextoAlumno)
+        assertTrue(respuesta.contains("Tiro Policial"))
+        assertTrue(respuesta.contains("retroalimentacion"))
+        assertTrue(respuesta.contains("4.0"))
+    }
+
+    @Test
+    fun modeloUsuario_valoresPorDefectoCorrectos() {
+        val usuario = Usuario(
+            rut = "12345678-9",
+            nombre = "Aspirante Prueba",
+            email = "aspirante@esfocar.cl",
+            contrasena = "clave123",
+            fechaRegistro = "2026-11-27"
+        )
+
+        assertEquals("Alumno", usuario.rol)
+        assertEquals("Aspirante a Carabinero", usuario.escalafon)
+        assertNotNull(usuario.email)
+        assertEquals("12345678-9", usuario.rut)
     }
 }
