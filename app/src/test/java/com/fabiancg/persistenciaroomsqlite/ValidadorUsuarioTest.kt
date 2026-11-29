@@ -4,36 +4,24 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pruebas unitarias de lógica pura de validación de Usuario.
- *
- * NO necesitan emulador ni base de datos — se ejecutan directamente en la JVM.
- * Patrón AAA: Arrange (preparar), Act (actuar), Assert (verificar).
- *
- * Para ejecutar sin emulador en Android Studio:
- *   Clic derecho sobre esta clase → Run 'ValidadorUsuarioTest'
- * O desde terminal:
- *   .\gradlew.bat :app:testDebugUnitTest
- */
+// Pruebas unitarias para validar RUT, email, clave y nombre
 class ValidadorUsuarioTest {
 
-    // ─── Helpers ────────────────────────────────────────────────────────────────
-
-    /** Valida que el RUT tenga formato chileno básico: solo dígitos + guion + dígito/K */
+    // Valida formato de RUT chileno con guion
     private fun rutEsValido(rut: String): Boolean {
         val limpio = rut.trim().uppercase()
         return Regex("^[0-9]{7,8}-[0-9K]$").matches(limpio)
     }
 
-    /** Valida formato de email con arroba y punto */
+    // Valida formato de correo
     private fun emailEsValido(email: String): Boolean {
         return Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email.trim())
     }
 
-    /** La contraseña debe tener al menos 6 caracteres */
+    // Minimo 6 caracteres
     private fun contrasenaEsValida(clave: String): Boolean = clave.length >= 6
 
-    /** El nombre no puede estar vacío ni tener solo espacios */
+    // Nombre no vacio
     private fun nombreEsValido(nombre: String): Boolean = nombre.isNotBlank()
 
     // ─── Tests de RUT ───────────────────────────────────────────────────────────

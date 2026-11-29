@@ -3,25 +3,11 @@ package com.fabiancg.persistenciaroomsqlite
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-/**
- * DAO simulado (Fake) para pruebas unitarias locales.
- *
- * Este archivo SOLO existe en src/test/ y NUNCA se incluye en la app real.
- * Implementa la interfaz UsuarioDao usando una lista en memoria,
- * lo que permite testear la lógica del repositorio sin necesitar
- * una base de datos SQLite real ni un emulador Android.
- *
- * Patrón utilizado: Fake Object (xUnit Test Patterns)
- */
+// DAO simulado en memoria para pruebas unitarias sin base de datos
 class FakeUsuarioDao : UsuarioDao {
 
-    // Almacén en memoria que simula la tabla "usuarios"
     val usuarios = mutableListOf<Usuario>()
-
-    // Contador de llamadas a insertar (útil para verificar que se llamó exactamente N veces)
     var llamadasInsertar = 0
-
-    // Contador de llamadas a iniciarSesion
     var llamadasLogin = 0
 
     override suspend fun insertar(usuario: Usuario): Long {

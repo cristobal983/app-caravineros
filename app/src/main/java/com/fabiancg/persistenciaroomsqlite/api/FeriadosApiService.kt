@@ -5,16 +5,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 
-/**
- * Interfaz Retrofit para consumir la API pública y estable de Feriados de Chile (Nager.Date).
- *
- * URL base: https://date.nager.at/api/v3/
- * Endpoint: PublicHolidays/{anio}/CL  →  retorna la lista de feriados oficiales en formato JSON
- *
- * Esta API es pública, de alta disponibilidad, gratuita y no requiere clave (API Key).
- * Es relevante para ESFOCAR ya que Carabineros opera con calendarios de servicio
- * y turnos institucionales sujetos a feriados nacionales y regionales.
- */
+// Interfaz Retrofit para feriados de Chile
 interface FeriadosApiService {
 
     @GET("PublicHolidays/{anio}/CL")
@@ -23,10 +14,7 @@ interface FeriadosApiService {
     ): List<Feriado>
 }
 
-/**
- * Singleton que provee la instancia configurada de Retrofit.
- * Se accede como: RetrofitClient.feriadosApi
- */
+// Cliente Retrofit
 object RetrofitClient {
 
     private const val BASE_URL = "https://date.nager.at/api/v3/"

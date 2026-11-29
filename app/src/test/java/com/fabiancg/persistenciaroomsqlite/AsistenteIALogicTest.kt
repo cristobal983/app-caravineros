@@ -7,10 +7,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pruebas unitarias locales (Módulo 1 / JUnit4) que se ejecutan en la JVM sin emulador.
- * Validan la lógica del Asistente Virtual ESFOCAR, modelo de datos y reglas de negocio.
- */
+// Pruebas unitarias de respuestas del asistente
 class AsistenteIALogicTest {
 
     private val contextoDocente = ContextoAsistente(

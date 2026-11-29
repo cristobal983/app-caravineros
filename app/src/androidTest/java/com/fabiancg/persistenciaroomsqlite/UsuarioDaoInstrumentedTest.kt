@@ -14,32 +14,18 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Pruebas instrumentadas de la tabla "usuarios" con SQLite REAL.
- *
- * A diferencia de las pruebas unitarias (Módulo 1), estas sí usan
- * una base de datos Room en memoria que corre dentro del emulador o dispositivo.
- * Esto verifica que las consultas SQL están bien escritas.
- *
- * Para ejecutar: conectar emulador o dispositivo y correr esta clase
- * desde Android Studio, o usar:
- *   .\gradlew.bat :app:connectedDebugAndroidTest
- *
- * Patrón: @Before prepara la BD → @Test ejecuta → @After cierra la BD
- */
+// Pruebas con Room SQLite en memoria (emulador o dispositivo)
 @RunWith(AndroidJUnit4::class)
 class UsuarioDaoInstrumentedTest {
 
     private lateinit var db: AppDatabase
     private lateinit var dao: UsuarioDao
 
-    // ─── Configuración: se ejecuta ANTES de cada test ────────────────────────
     @Before
     fun prepararBaseDeDatos() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        // inMemoryDatabaseBuilder: BD temporal que solo existe durante el test
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries() // Permitido solo en tests
+            .allowMainThreadQueries()
             .build()
         dao = db.usuarioDao()
     }

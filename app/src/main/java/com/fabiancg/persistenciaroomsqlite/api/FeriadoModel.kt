@@ -2,12 +2,7 @@ package com.fabiancg.persistenciaroomsqlite.api
 
 import com.google.gson.annotations.SerializedName
 
-/**
- * Modelo de datos para la API de Feriados de Chile (Nager.Date API).
- * Fuente: https://date.nager.at/api/v3/PublicHolidays/{año}/CL
- *
- * Mapea los feriados oficiales de Chile de forma segura (Null-Safety) ante serializadores Gson.
- */
+// Modelo para la respuesta de feriados
 data class Feriado(
     @SerializedName("date")
     val fecha: String? = null,

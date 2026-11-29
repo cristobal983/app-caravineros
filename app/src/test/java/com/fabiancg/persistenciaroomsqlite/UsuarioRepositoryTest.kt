@@ -6,20 +6,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * Pruebas unitarias del comportamiento del repositorio de usuarios.
- *
- * Usa FakeUsuarioDao para aislar la lógica de negocio de la base de datos real.
- * NO necesitan emulador — se ejecutan en la JVM local.
- *
- * Patrón: Fake DAO + AAA (Arrange, Act, Assert)
- *
- * Para ejecutar sin emulador:
- *   .\gradlew.bat :app:testDebugUnitTest
- */
+// Pruebas unitarias de operaciones con usuarios usando FakeDao
 class UsuarioRepositoryTest {
 
-    // ─── Helper: crea un usuario de prueba ──────────────────────────────────────
     private fun usuarioEsfocar(
         rut: String = "12345678-9",
         email: String = "alumno@esfocar.cl",
