@@ -47,13 +47,24 @@ Aplicación móvil Android desarrollada para la Escuela de Formación de Carabin
 
 ## 3. Cómo ejecutar el proyecto
 
-### A. Levantar el microservicio Spring Boot
-Desde la carpeta `backend/`:
+### A. Levantar el microservicio Spring Boot (Local o Render + Neon)
+#### En local (usa H2 en memoria automáticamente):
 ```powershell
 cd backend
-..\gradlew.bat bootRun
+.\gradlew.bat bootRun
 ```
 El servicio queda escuchando en `http://localhost:8080/api/comunicados`.
+
+#### En la nube con Neon (PostgreSQL) + Render:
+1. En **Neon**, crea un proyecto PostgreSQL y copia el host, base de datos, usuario y contraseña.
+2. En **Render**, crea un **Web Service** conectado al repositorio:
+   - **Root Directory:** `backend`
+   - **Runtime:** `Docker` (usa `backend/Dockerfile`)
+   - **Environment Variables:**
+     - `SPRING_DATASOURCE_URL` = `jdbc:postgresql://TU_HOST_NEON/neondb?sslmode=require`
+     - `SPRING_DATASOURCE_USERNAME` = tu usuario de Neon
+     - `SPRING_DATASOURCE_PASSWORD` = tu contraseña de Neon
+3. Copia la URL generada por Render (ej. `https://esfocar-api.onrender.com/`) y úsala en la app Android (botón de configuración en **Comunicados** o en `BackendClient.DEFAULT_BASE_URL`).
 
 ### B. Ejecutar la aplicación Android
 1. Abrir la carpeta raíz en **Android Studio**.

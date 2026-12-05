@@ -448,7 +448,7 @@ private fun DialogoConfigurarUrl(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "En emulador usa http://10.0.2.2:8080/ y en celular fisico la IP de tu PC en la red local.",
+                    text = "Usa la URL de Render (https://tu-app.onrender.com/) o http://10.0.2.2:8080/ en emulador local.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
