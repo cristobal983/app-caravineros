@@ -1,5 +1,6 @@
 package com.fabiancg.persistenciaroomsqlite.api
 
+import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -8,6 +9,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import java.util.concurrent.TimeUnit
 
 interface ComunicadosApiService {
 
@@ -23,13 +25,20 @@ interface ComunicadosApiService {
 
 object BackendClient {
 
-    // 10.0.2.2 apunta al localhost del computador desde el emulador Android
-    const val DEFAULT_BASE_URL = "http://10.0.2.2:8080/"
+    const val DEFAULT_BASE_URL = "https://esfocar-api-cp86.onrender.com/"
+
+    // Render en plan gratuito puede demorar al despertar de inactividad
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .build()
 
     fun crearServicio(baseUrl: String = DEFAULT_BASE_URL): ComunicadosApiService {
         val urlNormalizada = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         return Retrofit.Builder()
             .baseUrl(urlNormalizada)
+            .client(httpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ComunicadosApiService::class.java)

@@ -74,8 +74,8 @@ fun ComunicadosScreen(usuarioActivo: Usuario?) {
             try {
                 comunicados = BackendClient.crearServicio(baseUrl).listar()
             } catch (e: Exception) {
-                errorConexion = "No se pudo conectar con el servidor Spring Boot en $baseUrl.\n" +
-                    "Asegurate de iniciar el backend en el puerto 8080."
+                errorConexion = "No se pudo conectar con el servidor en $baseUrl.\n" +
+                    "Si usa Render en plan gratuito, puede tardar unos segundos en iniciar; presiona Reintentar."
                 comunicados = emptyList()
             } finally {
                 cargando = false
@@ -448,7 +448,7 @@ private fun DialogoConfigurarUrl(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Usa la URL de Render (https://tu-app.onrender.com/) o http://10.0.2.2:8080/ en emulador local.",
+                    text = "Por defecto apunta a Render (https://esfocar-api-cp86.onrender.com/). Para pruebas locales en emulador usa http://10.0.2.2:8080/.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(

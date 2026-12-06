@@ -39,9 +39,8 @@ Aplicación móvil Android desarrollada para la Escuela de Formación de Carabin
   - `GET /api/comunicados` — Lista los comunicados institucionales.
   - `POST /api/comunicados` — Publica un nuevo comunicado (disponible para rol Docente).
   - `DELETE /api/comunicados/{id}` — Elimina un comunicado por ID.
-- **Pantalla Android:** `ComunicadosScreen.kt` conectada mediante `BackendClient`.
-  - En emulador apunta por defecto a `http://10.0.2.2:8080/`.
-  - Incluye opción en pantalla para cambiar la URL base si se prueba desde un teléfono físico en la misma red WiFi.
+- **Pantalla Android:** `ComunicadosScreen.kt` conectada mediante `BackendClient` al servicio desplegado en Render (`https://esfocar-api-cp86.onrender.com/`).
+  - Permite cambiar la URL base desde la app en caso de pruebas locales (`http://10.0.2.2:8080/`).
 
 ---
 
