@@ -20,13 +20,14 @@ Aplicación móvil Android desarrollada para la Escuela de Formación de Carabin
 ## 2. Módulos Implementados
 
 ### Persistencia Local (Room SQLite)
-- **Entidades:** `Usuario`, `DocumentoItem`, `Persona`, `AlertaItem`, `RetroalimentacionItem`
-- **DAOs:** `UsuarioDao`, `DocumentoDao`, `PersonaDAO`, `AlertaDao`, `RetroalimentacionDao`
-- **Funciones:** Registro e inicio de sesión por email o RUT, edición de perfil con foto local, carga y visualización nativa de rúbricas (PDF/Word), sistema de alertas cruzadas (al subir documentos o publicar retroalimentación de pruebas) y panel de administración exclusivo para docentes.
+- **Entidades:** `Usuario`, `DocumentoItem`, `Persona`, `AlertaItem`, `RetroalimentacionItem`, `MateriaItem`, `MaterialEstudioItem`
+- **DAOs:** `UsuarioDao`, `DocumentoDao`, `PersonaDAO`, `AlertaDao`, `RetroalimentacionDao`, `MateriaDao`, `MaterialEstudioDao`
+- **Funciones:** Registro e inicio de sesión por email o RUT, edición de perfil con foto local, carga y visualización nativa de rúbricas (PDF/Word), gestión de materias y material de estudio exclusiva para docentes, sistema de alertas cruzadas (al subir documentos, material o publicar retroalimentación de pruebas) y panel de administración exclusivo para docentes.
 
 ### Asistente IA ESFOCAR
 - **Lógica:** `AsistenteIALogic.kt` y pantalla `AsistenteIAScreen.kt`.
-- Responde dudas en lenguaje natural sobre alertas pendientes, documentos en base de datos, escalas de evaluación y normativas de la app con contexto en tiempo real.
+- **Chat libre:** Tiene acceso a todas las materias, todo el material de estudio, documentos, alertas, retroalimentaciones, feriados y comunicados Spring Boot.
+- **Formularios de Estudio:** Genera cuestionarios con preguntas de alternativas (A, B, C, D) sobre los ramos y su material, con calificación automática en escala 1.0 a 7.0.
 
 ### Consumo de API Externa
 - **Servicio:** `FeriadosApiService` (`https://date.nager.at/api/v3/PublicHolidays/{anio}/CL`)

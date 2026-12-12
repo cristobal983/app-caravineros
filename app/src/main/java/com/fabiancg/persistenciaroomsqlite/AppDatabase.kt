@@ -18,9 +18,11 @@ import androidx.room.RoomDatabase
         Usuario::class,
         DocumentoItem::class,
         AlertaItem::class,
-        RetroalimentacionItem::class
+        RetroalimentacionItem::class,
+        MateriaItem::class,
+        MaterialEstudioItem::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,6 +32,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun documentoDao(): DocumentoDao
     abstract fun alertaDao(): AlertaDao
     abstract fun retroalimentacionDao(): RetroalimentacionDao
+    abstract fun materiaDao(): MateriaDao
+    abstract fun materialEstudioDao(): MaterialEstudioDao
 
     companion object {
         @Volatile

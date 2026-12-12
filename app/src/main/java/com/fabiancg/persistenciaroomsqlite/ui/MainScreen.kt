@@ -71,6 +71,7 @@ import com.fabiancg.persistenciaroomsqlite.ui.screens.ComunicadosScreen
 import com.fabiancg.persistenciaroomsqlite.ui.screens.DocumentsScreen
 import com.fabiancg.persistenciaroomsqlite.ui.screens.FeriadosScreen
 import com.fabiancg.persistenciaroomsqlite.ui.screens.HomeScreen
+import com.fabiancg.persistenciaroomsqlite.ui.screens.MateriasScreen
 import com.fabiancg.persistenciaroomsqlite.ui.screens.ProfileScreen
 import com.fabiancg.persistenciaroomsqlite.ui.screens.SplashScreen
 import kotlinx.coroutines.launch
@@ -118,8 +119,8 @@ fun MainScreen() {
     // Ruta actual de navegación
     var seccionActual by rememberSaveable { mutableStateOf("home") }
 
-    // Seguridad: Si la cuenta es Alumno y estaba intentando acceder al Admin, redirige a Inicio
-    if (!esDocente && seccionActual == NavigationItem.Admin.route) {
+    // Seguridad: Si la cuenta es Alumno y estaba intentando acceder a Admin o Materias, redirige a Inicio
+    if (!esDocente && (seccionActual == NavigationItem.Admin.route || seccionActual == NavigationItem.Materias.route)) {
         seccionActual = NavigationItem.Home.route
     }
 
@@ -250,6 +251,7 @@ fun MainScreen() {
                                         NavigationItem.Comunicados.route -> "Comunicados ESFOCAR"
                                         NavigationItem.Alertas.route -> "Alertas y Evaluaciones"
                                         NavigationItem.Asistente.route -> "Asistente IA ESFOCAR"
+                                        NavigationItem.Materias.route -> "Materias y Ramos"
                                         else -> "ESFOCAR App"
                                     },
                                     fontWeight = FontWeight.Bold
@@ -326,11 +328,27 @@ fun MainScreen() {
                                     HomeScreen(
                                         usuario = usuarioActivo,
                                         onIrADocumentos = { seccionActual = NavigationItem.Documents.route },
+                                        onIrAMaterias = { seccionActual = NavigationItem.Materias.route },
                                         onIrAComunicados = { seccionActual = NavigationItem.Comunicados.route },
                                         onIrAAlertas = { seccionActual = NavigationItem.Alertas.route },
                                         onIrAAsistente = { seccionActual = NavigationItem.Asistente.route },
                                         onIrAPerfil = { seccionActual = NavigationItem.Profile.route }
                                     )
+                                }
+                                NavigationItem.Materias.route -> {
+                                    if (esDocente) {
+                                        MateriasScreen(usuarioActivo = usuarioActivo)
+                                    } else {
+                                        HomeScreen(
+                                            usuario = usuarioActivo,
+                                            onIrADocumentos = { seccionActual = NavigationItem.Documents.route },
+                                            onIrAMaterias = { seccionActual = NavigationItem.Materias.route },
+                                            onIrAComunicados = { seccionActual = NavigationItem.Comunicados.route },
+                                            onIrAAlertas = { seccionActual = NavigationItem.Alertas.route },
+                                            onIrAAsistente = { seccionActual = NavigationItem.Asistente.route },
+                                            onIrAPerfil = { seccionActual = NavigationItem.Profile.route }
+                                        )
+                                    }
                                 }
                                 NavigationItem.Documents.route -> {
                                     DocumentsScreen(usuarioActivo = usuarioActivo)
@@ -354,6 +372,7 @@ fun MainScreen() {
                                         HomeScreen(
                                             usuario = usuarioActivo,
                                             onIrADocumentos = { seccionActual = NavigationItem.Documents.route },
+                                            onIrAMaterias = { seccionActual = NavigationItem.Materias.route },
                                             onIrAComunicados = { seccionActual = NavigationItem.Comunicados.route },
                                             onIrAAlertas = { seccionActual = NavigationItem.Alertas.route },
                                             onIrAAsistente = { seccionActual = NavigationItem.Asistente.route },

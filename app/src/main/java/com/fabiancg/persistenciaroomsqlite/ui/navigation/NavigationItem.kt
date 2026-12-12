@@ -2,6 +2,7 @@ package com.fabiancg.persistenciaroomsqlite.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -45,6 +46,9 @@ sealed class NavigationItem(
     // 8. Asistente IA ESFOCAR
     object Asistente : NavigationItem("asistente", "Asistente IA", Icons.Default.AutoAwesome)
 
+    // 9. Materias y Ramos (exclusivo Docentes)
+    object Materias : NavigationItem("materias", "Materias", Icons.AutoMirrored.Filled.MenuBook)
+
     companion object {
         // Retorna los elementos del menú según el rol (Modo Admin solo visible para Docentes)
         fun obtenerBottomBarItems(esDocente: Boolean): List<NavigationItem> {
@@ -57,7 +61,7 @@ sealed class NavigationItem(
 
         fun obtenerDrawerItems(esDocente: Boolean): List<NavigationItem> {
             return if (esDocente) {
-                listOf(Home, Documents, Alertas, Asistente, Comunicados, Feriados, Admin, Profile)
+                listOf(Home, Materias, Documents, Alertas, Asistente, Comunicados, Feriados, Admin, Profile)
             } else {
                 listOf(Home, Documents, Alertas, Asistente, Comunicados, Feriados, Profile)
             }

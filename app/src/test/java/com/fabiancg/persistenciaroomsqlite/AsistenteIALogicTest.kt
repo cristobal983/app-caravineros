@@ -2,6 +2,8 @@ package com.fabiancg.persistenciaroomsqlite
 
 import com.fabiancg.persistenciaroomsqlite.logic.AsistenteIALogic
 import com.fabiancg.persistenciaroomsqlite.logic.ContextoAsistente
+import com.fabiancg.persistenciaroomsqlite.logic.InfoMateria
+import com.fabiancg.persistenciaroomsqlite.logic.InfoMaterial
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -113,5 +115,33 @@ class AsistenteIALogicTest {
         assertEquals("Aspirante a Carabinero", usuario.escalafon)
         assertNotNull(usuario.email)
         assertEquals("12345678-9", usuario.rut)
+    }
+
+    @Test
+    fun consultaMateriaYMaterial_respondeConApuntesReales() {
+        val materias = listOf(InfoMateria(1, "DER201", "Derecho Penal", "Normas y delitos"))
+        val materiales = listOf(
+            InfoMaterial(1, 1, "Derecho Penal", "Principio de Legalidad", "Apuntes", "Nadie puede ser sancionado sin ley previa vigente.")
+        )
+        val ctx = contextoAlumno.copy(materias = materias, materialesEstudio = materiales)
+
+        val resp = AsistenteIALogic.generarRespuesta("Explicame Derecho Penal", ctx)
+        assertTrue(resp.contains("DER201"))
+        assertTrue(resp.contains("Principio de Legalidad"))
+    }
+
+    @Test
+    fun generarFormularioEstudio_creaPreguntasConCuatroAlternativas() {
+        val materias = listOf(InfoMateria(1, "DSY1105", "Desarrollo Movil", "Apps Android en Kotlin"))
+        val materiales = listOf(
+            InfoMaterial(1, 1, "Desarrollo Movil", "Persistencia Room", "Clase", "Room utiliza entidades y DAOs sobre SQLite local.")
+        )
+        val preguntas = AsistenteIALogic.generarFormularioEstudio(1, materias, materiales, cantidad = 4)
+
+        assertEquals(4, preguntas.size)
+        preguntas.forEach { p ->
+            assertEquals(4, p.alternativas.size)
+            assertTrue(p.indiceCorrecto in 0..3)
+        }
     }
 }

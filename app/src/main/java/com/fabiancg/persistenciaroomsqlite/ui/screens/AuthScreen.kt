@@ -390,58 +390,6 @@ fun AuthScreen(
                         Text("Ingresar")
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Botones Demo para revisión rápida del profesor
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val demoDocente = Usuario(
-                                        id = 998,
-                                        rut = "11223344-5",
-                                        nombre = "Prof. Carlos Gómez",
-                                        email = "docente@esfocar.cl",
-                                        contrasena = "123456",
-                                        rol = "Docente",
-                                        escalafon = "Profesor Instructor ESFOCAR",
-                                        fechaRegistro = "2026-10-23"
-                                    )
-                                    SessionManager.guardarSesion(context, demoDocente)
-                                    onLoginSuccess(demoDocente)
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Demo Docente", style = MaterialTheme.typography.labelSmall)
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val demoAlumno = Usuario(
-                                        id = 999,
-                                        rut = "12345678-9",
-                                        nombre = "Aspirante Cristóbal Flores",
-                                        email = "alumno@esfocar.cl",
-                                        contrasena = "123456",
-                                        rol = "Alumno",
-                                        escalafon = "Aspirante a Carabinero",
-                                        fechaRegistro = "2026-10-23"
-                                    )
-                                    SessionManager.guardarSesion(context, demoAlumno)
-                                    onLoginSuccess(demoAlumno)
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Demo Alumno", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-
                 } else {
                     // ==========================================
                     // 2. VISTA DE REGISTRO DE USUARIOS
