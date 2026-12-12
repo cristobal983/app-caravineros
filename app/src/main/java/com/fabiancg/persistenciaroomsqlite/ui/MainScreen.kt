@@ -1,5 +1,10 @@
 package com.fabiancg.persistenciaroomsqlite.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.BadgedBox
@@ -37,6 +43,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -76,11 +84,27 @@ fun MainScreen() {
     val alertaDao = remember { AppDatabase.getDatabase(context).alertaDao() }
     val alertasNoLeidas by alertaDao.contarNoLeidas().collectAsState(initial = 0)
 
+    val permisoNotificacionesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
     // Control de la Pantalla de Carga Inicial (SplashScreen)
     var mostrarSplash by rememberSaveable { mutableStateOf(true) }
 
     // Estado reactivo de usuario autenticado
     var usuarioActivo by remember { mutableStateOf<Usuario?>(SessionManager.obtenerUsuarioActivo(context)) }
+
+    LaunchedEffect(usuarioActivo != null) {
+        if (usuarioActivo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val concedido = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!concedido) {
+                permisoNotificacionesLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
 
     // Determina si el usuario tiene rol de Docente / Admin
     val esDocente = remember(usuarioActivo) {
@@ -240,6 +264,12 @@ fun MainScreen() {
                                 }
                             },
                             actions = {
+                                IconButton(onClick = { seccionActual = NavigationItem.Asistente.route }) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = "Asistente IA"
+                                    )
+                                }
                                 IconButton(onClick = { seccionActual = NavigationItem.Alertas.route }) {
                                     BadgedBox(
                                         badge = {

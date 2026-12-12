@@ -82,6 +82,24 @@ class AsistenteIALogicTest {
     }
 
     @Test
+    fun consultaConTildes_reconoceRubricasYComunicados() {
+        val ctx = contextoDocente.copy(
+            totalComunicados = 3,
+            ultimoComunicado = "Formacion matinal",
+            proximoFeriado = "Navidad (2026-12-25)"
+        )
+        val respRubrica = AsistenteIALogic.generarRespuesta("¿Dónde están las rúbricas?", ctx)
+        assertTrue(respRubrica.contains("Rubrica Tiro Policial 2026.pdf"))
+
+        val respComunicado = AsistenteIALogic.generarRespuesta("¿Qué comunicados hay en el servidor?", ctx)
+        assertTrue(respComunicado.contains("3 comunicado(s)"))
+        assertTrue(respComunicado.contains("Formacion matinal"))
+
+        val respFeriado = AsistenteIALogic.generarRespuesta("¿Cuál es el próximo feriado?", ctx)
+        assertTrue(respFeriado.contains("Navidad (2026-12-25)"))
+    }
+
+    @Test
     fun modeloUsuario_valoresPorDefectoCorrectos() {
         val usuario = Usuario(
             rut = "12345678-9",

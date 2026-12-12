@@ -23,11 +23,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -46,8 +48,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fabiancg.persistenciaroomsqlite.AppDatabase
 import com.fabiancg.persistenciaroomsqlite.Usuario
+import com.fabiancg.persistenciaroomsqlite.api.BackendClient
+import com.fabiancg.persistenciaroomsqlite.api.Comunicado
+import com.fabiancg.persistenciaroomsqlite.api.RetrofitClient
 import com.fabiancg.persistenciaroomsqlite.logic.AsistenteIALogic
 import com.fabiancg.persistenciaroomsqlite.logic.ContextoAsistente
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 private data class MensajeChat(
     val id: Long,
@@ -61,10 +70,48 @@ fun AsistenteIAScreen(usuarioActivo: Usuario?) {
     val db = remember { AppDatabase.getDatabase(context) }
 
     val documentos by db.documentoDao().obtenerTodos().collectAsState(initial = emptyList())
+    val alertas by db.alertaDao().obtenerTodas().collectAsState(initial = emptyList())
     val alertasNoLeidas by db.alertaDao().contarNoLeidas().collectAsState(initial = 0)
     val retroalimentaciones by db.retroalimentacionDao().obtenerTodas().collectAsState(initial = emptyList())
 
-    val contextoActual = remember(usuarioActivo, documentos, alertasNoLeidas, retroalimentaciones) {
+    var comunicadosNube by remember { mutableStateOf<List<Comunicado>>(emptyList()) }
+    var proximoFeriado by remember { mutableStateOf<String?>(null) }
+
+    // Consulta en segundo plano los comunicados de Spring Boot y los feriados para enriquecer la IA
+    LaunchedEffect(Unit) {
+        try {
+            comunicadosNube = BackendClient.crearServicio().listar()
+        } catch (_: Exception) {
+        }
+        try {
+            val anio = Calendar.getInstance().get(Calendar.YEAR)
+            val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val feriados = RetrofitClient.feriadosApi.obtenerFeriados(anio)
+            val siguiente = feriados.firstOrNull { it.fechaSegura >= hoy } ?: feriados.firstOrNull()
+            if (siguiente != null) {
+                proximoFeriado = "${siguiente.nombreSeguro} (${siguiente.fechaSegura})"
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    val promedioNotas = remember(retroalimentaciones) {
+        val notas = retroalimentaciones.mapNotNull {
+            it.nota.replace(',', '.').toDoubleOrNull()
+        }
+        if (notas.isNotEmpty()) notas.average() else null
+    }
+
+    val contextoActual = remember(
+        usuarioActivo,
+        documentos,
+        alertas,
+        alertasNoLeidas,
+        retroalimentaciones,
+        promedioNotas,
+        comunicadosNube,
+        proximoFeriado
+    ) {
         ContextoAsistente(
             nombreUsuario = usuarioActivo?.nombre ?: "Usuario",
             rolUsuario = usuarioActivo?.rol ?: "Alumno",
@@ -72,16 +119,26 @@ fun AsistenteIAScreen(usuarioActivo: Usuario?) {
             alertasSinLeer = alertasNoLeidas,
             totalRetroalimentaciones = retroalimentaciones.size,
             ultimoDocumento = documentos.firstOrNull()?.nombre,
-            ultimaEvaluacion = retroalimentaciones.firstOrNull()?.let { "${it.asignatura} - ${it.evaluacion}" }
+            ultimaEvaluacion = retroalimentaciones.firstOrNull()?.let { "${it.asignatura} - ${it.evaluacion}" },
+            ultimaAlerta = alertas.firstOrNull()?.titulo,
+            documentosRecientes = documentos.map { it.nombre },
+            promedioNotas = promedioNotas,
+            totalComunicados = comunicadosNube.size,
+            ultimoComunicado = comunicadosNube.firstOrNull()?.titulo,
+            proximoFeriado = proximoFeriado
         )
+    }
+
+    val mensajeBienvenida = remember(usuarioActivo) {
+        "Hola ${usuarioActivo?.nombre ?: "Usuario"}, soy el Asistente IA de ESFOCAR. " +
+            "Preguntame sobre rubricas, alertas, retroalimentacion de pruebas, feriados o comunicados."
     }
 
     val mensajes = remember {
         mutableStateListOf(
             MensajeChat(
                 id = 1L,
-                texto = "Hola ${usuarioActivo?.nombre ?: "Usuario"}, soy el Asistente IA de ESFOCAR. " +
-                    "Preguntame sobre rubricas, alertas, retroalimentacion de pruebas, feriados o comunicados.",
+                texto = mensajeBienvenida,
                 esUsuario = false
             )
         )
@@ -120,25 +177,51 @@ fun AsistenteIAScreen(usuarioActivo: Usuario?) {
             .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-                Text(
-                    text = "Asistente IA ESFOCAR",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
                 )
-                Text(
-                    text = "Consultas academicas y estado del sistema",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(modifier = Modifier.width(8.dp))
+                Column {
+                    Text(
+                        text = "Asistente IA ESFOCAR",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Conectado a Room, Spring Boot y API Feriados",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            IconButton(
+                onClick = {
+                    mensajes.clear()
+                    mensajes.add(
+                        MensajeChat(
+                            id = System.currentTimeMillis(),
+                            texto = mensajeBienvenida,
+                            esUsuario = false
+                        )
+                    )
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteSweep,
+                    contentDescription = "Limpiar conversacion"
                 )
             }
         }
