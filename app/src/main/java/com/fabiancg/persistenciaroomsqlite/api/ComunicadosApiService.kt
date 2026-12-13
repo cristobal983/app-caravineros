@@ -27,11 +27,12 @@ object BackendClient {
 
     const val DEFAULT_BASE_URL = "https://esfocar-api-cp86.onrender.com/"
 
-    // Render en plan gratuito puede demorar al despertar de inactividad
+    // Render + Neon en plan gratuito pueden demorar al despertar de inactividad
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(90, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .writeTimeout(90, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     fun crearServicio(baseUrl: String = DEFAULT_BASE_URL): ComunicadosApiService {

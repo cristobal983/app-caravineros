@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -70,8 +71,10 @@ import com.fabiancg.persistenciaroomsqlite.R
 import com.fabiancg.persistenciaroomsqlite.SessionManager
 import com.fabiancg.persistenciaroomsqlite.Usuario
 import com.fabiancg.persistenciaroomsqlite.ui.components.FotoPerfilAvatar
+import com.fabiancg.persistenciaroomsqlite.ui.components.RutVisualTransformation
 import com.fabiancg.persistenciaroomsqlite.ui.components.formatearRutAutomatico
 import com.fabiancg.persistenciaroomsqlite.ui.components.guardarFotoEnAlmacenamiento
+import com.fabiancg.persistenciaroomsqlite.ui.components.limpiarRutEntrada
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.text.SimpleDateFormat
@@ -246,19 +249,20 @@ fun AuthScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
             .verticalScroll(scrollState)
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Encabezado institucional con Escudo Oficial ESFOCAR
         Image(
             painter = painterResource(id = R.drawable.escudo_esfocar),
             contentDescription = "Escudo Oficial ESFOCAR",
-            modifier = Modifier.height(84.dp)
+            modifier = Modifier.height(64.dp)
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "ESFOCAR - App de Estudio",
             style = MaterialTheme.typography.titleLarge,
@@ -271,7 +275,7 @@ fun AuthScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Selector de Pestañas: Iniciar Sesión / Registrarse
         TabRow(
@@ -297,7 +301,7 @@ fun AuthScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // TARJETA DE CONTENIDO (LOGIN O REGISTRO)
         Card(
@@ -401,13 +405,14 @@ fun AuthScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // SELECTOR DE FOTO DE PERFIL
-                    Column(
+                    // SELECTOR DE FOTO DE PERFIL (compacto para aprovechar mejor la pantalla)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FotoPerfilAvatar(rutaFoto = regFotoRuta, size = 80.dp)
-                        Spacer(modifier = Modifier.height(6.dp))
+                        FotoPerfilAvatar(rutaFoto = regFotoRuta, size = 56.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
                         OutlinedButton(
                             onClick = { selectorFotoLauncher.launch("image/*") }
                         ) {
@@ -540,16 +545,17 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // RUT con Guion Automático
+                    // RUT con Puntos y Guion Automáticos (VisualTransformation sin perder teclas)
                     OutlinedTextField(
                         value = regRut,
                         onValueChange = { entrada ->
-                            regRut = formatearRutAutomatico(entrada)
+                            regRut = limpiarRutEntrada(entrada)
                         },
-                        label = { Text("RUT (guion automático)") },
-                        placeholder = { Text("Ej: 12345678-9") },
+                        visualTransformation = remember { RutVisualTransformation() },
+                        label = { Text("RUT (formato automático)") },
+                        placeholder = { Text("Ej: 21.456.147-0") },
                         supportingText = {
-                            Text("El guion se inserta automáticamente al escribir", style = MaterialTheme.typography.labelSmall)
+                            Text("Los puntos y el guion se insertan automáticamente al escribir", style = MaterialTheme.typography.labelSmall)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -636,8 +642,9 @@ fun AuthScreen(
                                 regError = "El nombre debe tener al menos 3 caracteres."
                                 return@Button
                             }
-                            if (!regRut.contains("-") || regRut.trim().length < 8) {
-                                regError = "Ingrese un RUT válido (ej: 12345678-9)."
+                            val rutFormateado = formatearRutAutomatico(regRut)
+                            if (!rutFormateado.contains("-") || rutFormateado.length < 9) {
+                                regError = "Ingrese un RUT válido (ej: 21.456.147-0)."
                                 return@Button
                             }
                             if (!regEmail.contains("@") || !regEmail.contains(".")) {
@@ -668,7 +675,7 @@ fun AuthScreen(
                                 val fotoFinal = regFotoRuta
 
                                 val nuevoUsuario = Usuario(
-                                    rut = regRut.trim(),
+                                    rut = rutFormateado,
                                     nombre = nombreFinal,
                                     email = emailFinal,
                                     contrasena = regClave.trim(),

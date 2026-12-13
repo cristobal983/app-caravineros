@@ -26,8 +26,14 @@ interface UsuarioDao {
     @Update
     suspend fun actualizar(usuario: Usuario): Int
 
-    // Iniciar sesión
-    @Query("SELECT * FROM usuarios WHERE (email = :login OR rut = :login) AND contrasena = :clave LIMIT 1")
+    // Iniciar sesión (acepta correo o RUT con/sin puntos y guion)
+    @Query(
+        "SELECT * FROM usuarios " +
+            "WHERE (email = :login " +
+            "OR rut = :login " +
+            "OR UPPER(REPLACE(REPLACE(rut, '.', ''), '-', '')) = UPPER(REPLACE(REPLACE(:login, '.', ''), '-', ''))) " +
+            "AND contrasena = :clave LIMIT 1"
+    )
     suspend fun iniciarSesion(login: String, clave: String): Usuario?
 
     // Buscar por ID

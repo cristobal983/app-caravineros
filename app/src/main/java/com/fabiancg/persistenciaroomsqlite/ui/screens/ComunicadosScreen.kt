@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import com.fabiancg.persistenciaroomsqlite.Usuario
 import com.fabiancg.persistenciaroomsqlite.api.BackendClient
 import com.fabiancg.persistenciaroomsqlite.api.Comunicado
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -62,6 +64,7 @@ fun ComunicadosScreen(usuarioActivo: Usuario?) {
     var baseUrl by remember { mutableStateOf(BackendClient.DEFAULT_BASE_URL) }
     var comunicados by remember { mutableStateOf<List<Comunicado>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
+    var mensajeCarga by remember { mutableStateOf("Conectando con Spring Boot...") }
     var errorConexion by remember { mutableStateOf<String?>(null) }
 
     var mostrarDialogoNuevo by remember { mutableStateOf(false) }
@@ -71,15 +74,34 @@ fun ComunicadosScreen(usuarioActivo: Usuario?) {
         scope.launch {
             cargando = true
             errorConexion = null
-            try {
-                comunicados = BackendClient.crearServicio(baseUrl).listar()
-            } catch (e: Exception) {
-                errorConexion = "No se pudo conectar con el servidor en $baseUrl.\n" +
-                    "Si usa Render en plan gratuito, puede tardar unos segundos en iniciar; presiona Reintentar."
-                comunicados = emptyList()
-            } finally {
-                cargando = false
+            mensajeCarga = "Conectando con Spring Boot..."
+            val servicio = BackendClient.crearServicio(baseUrl)
+            val maxIntentos = 3
+            var ultimoError: Exception? = null
+
+            for (intento in 1..maxIntentos) {
+                if (intento > 1) {
+                    mensajeCarga = "Despertando Render y Neon PostgreSQL (intento $intento/$maxIntentos)..."
+                    delay(3000)
+                }
+                try {
+                    comunicados = servicio.listar()
+                    ultimoError = null
+                    break
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    ultimoError = e
+                }
             }
+
+            if (ultimoError != null) {
+                val detalle = ultimoError.localizedMessage ?: ultimoError.javaClass.simpleName
+                errorConexion = "No se pudo conectar con el servidor en $baseUrl.\n" +
+                    "Si usa Render y Neon en plan gratuito, pueden tardar unos segundos en despertar; presiona Reintentar.\n\n" +
+                    "Detalle: $detalle"
+                comunicados = emptyList()
+            }
+            cargando = false
         }
     }
 
@@ -166,7 +188,7 @@ fun ComunicadosScreen(usuarioActivo: Usuario?) {
                             CircularProgressIndicator()
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Conectando con Spring Boot...",
+                                text = mensajeCarga,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
