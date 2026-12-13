@@ -532,7 +532,7 @@ fun AuthScreen(
                             regEmail = generarCorreoInstitucional(nuevoNombre, regRol)
                         },
                         label = { Text("Nombre") },
-                        placeholder = { Text("Ej: Cristóbal Flores") },
+                        placeholder = { Text("Ingrese su nombre") },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
