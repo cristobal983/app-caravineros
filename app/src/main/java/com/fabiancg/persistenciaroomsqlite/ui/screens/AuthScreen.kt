@@ -67,9 +67,12 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fabiancg.persistenciaroomsqlite.AppDatabase
+import com.fabiancg.persistenciaroomsqlite.NotificacionHelper
 import com.fabiancg.persistenciaroomsqlite.R
 import com.fabiancg.persistenciaroomsqlite.SessionManager
 import com.fabiancg.persistenciaroomsqlite.Usuario
+import com.fabiancg.persistenciaroomsqlite.api.BackendClient
+import com.fabiancg.persistenciaroomsqlite.logic.ValidadorRegistro
 import com.fabiancg.persistenciaroomsqlite.ui.components.FotoPerfilAvatar
 import com.fabiancg.persistenciaroomsqlite.ui.components.RutVisualTransformation
 import com.fabiancg.persistenciaroomsqlite.ui.components.formatearRutAutomatico
@@ -137,9 +140,14 @@ fun AuthScreen(
     var regRol by rememberSaveable { mutableStateOf("Alumno") } // "Alumno" o "Docente"
     var regNombre by rememberSaveable { mutableStateOf("") }
     var regRut by rememberSaveable { mutableStateOf("") }
-    var regEmail by rememberSaveable { mutableStateOf("alumno@esfocar.cl") }
+    var regEmail by rememberSaveable { mutableStateOf("esfocar.alumno@gmail.com") }
     var regClave by rememberSaveable { mutableStateOf("") }
     var regConfirmarClave by rememberSaveable { mutableStateOf("") }
+    var regCodigoInstitucional by rememberSaveable { mutableStateOf("") }
+    var regCodigoCorreoIngresado by rememberSaveable { mutableStateOf("") }
+    var codigoCorreoGenerado by rememberSaveable { mutableStateOf<String?>(null) }
+    var avisoCodigoCorreo by rememberSaveable { mutableStateOf<String?>(null) }
+    var enviandoCodigo by remember { mutableStateOf(false) }
     var regFotoRuta by rememberSaveable { mutableStateOf<String?>(null) }
     var regError by rememberSaveable { mutableStateOf<String?>(null) }
     var regExito by rememberSaveable { mutableStateOf<String?>(null) }
@@ -448,7 +456,7 @@ fun AuthScreen(
                         OutlinedCard(
                             onClick = {
                                 regRol = "Alumno"
-                                regEmail = generarCorreoInstitucional(regNombre, "Alumno")
+                                regEmail = ValidadorRegistro.generarCorreoGoogle(regNombre, "Alumno")
                             },
                             modifier = Modifier.weight(1f),
                             border = BorderStroke(
@@ -489,7 +497,7 @@ fun AuthScreen(
                         OutlinedCard(
                             onClick = {
                                 regRol = "Docente"
-                                regEmail = generarCorreoInstitucional(regNombre, "Docente")
+                                regEmail = ValidadorRegistro.generarCorreoGoogle(regNombre, "Docente")
                             },
                             modifier = Modifier.weight(1f),
                             border = BorderStroke(
@@ -529,15 +537,15 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Nombre (Genera el correo automáticamente)
+                    // Nombre y Apellido obligatorios (genera correo Google sugerido)
                     OutlinedTextField(
                         value = regNombre,
                         onValueChange = { nuevoNombre ->
                             regNombre = nuevoNombre
-                            regEmail = generarCorreoInstitucional(nuevoNombre, regRol)
+                            regEmail = ValidadorRegistro.generarCorreoGoogle(nuevoNombre, regRol)
                         },
-                        label = { Text("Nombre") },
-                        placeholder = { Text("Ingrese su nombre") },
+                        label = { Text("Nombre y Apellido") },
+                        placeholder = { Text("Ej: Juan Perez") },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -550,12 +558,13 @@ fun AuthScreen(
                         value = regRut,
                         onValueChange = { entrada ->
                             regRut = limpiarRutEntrada(entrada)
+                            regError = null
                         },
                         visualTransformation = remember { RutVisualTransformation() },
-                        label = { Text("RUT (formato automático)") },
-                        placeholder = { Text("Ej: 21.456.147-0") },
+                        label = { Text("RUT único (formato automático)") },
+                        placeholder = { Text("Ej: 22.456.789-0") },
                         supportingText = {
-                            Text("Los puntos y el guion se insertan automáticamente al escribir", style = MaterialTheme.typography.labelSmall)
+                            Text("Solo se permite una cuenta por RUT", style = MaterialTheme.typography.labelSmall)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
@@ -563,20 +572,119 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Correo Institucional generado automáticamente
+                    // Correo Google (@gmail.com) para recibir código verificador
                     OutlinedTextField(
                         value = regEmail,
-                        onValueChange = { regEmail = it },
-                        label = { Text("Correo Institucional (Generado automáticamente)") },
+                        onValueChange = {
+                            regEmail = it
+                            codigoCorreoGenerado = null
+                            avisoCodigoCorreo = null
+                        },
+                        label = { Text("Correo Cuenta Google (@gmail.com)") },
                         supportingText = {
                             Text(
-                                text = "Generado según tu nombre y rol (@esfocar.cl)",
+                                text = "Cuenta Google asociada donde llegará tu código verificador",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         },
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Número verificador institucional entregado por Carabineros
+                    OutlinedTextField(
+                        value = regCodigoInstitucional,
+                        onValueChange = {
+                            regCodigoInstitucional = it
+                            regError = null
+                        },
+                        label = { Text("Código de Autorización Carabineros") },
+                        placeholder = {
+                            Text(if (regRol == "Docente") "Ej: 2026-DOC" else "Ej: 2026-ALU")
+                        },
+                        supportingText = {
+                            Text(
+                                text = "Requerido para autorizar acceso ($regRol: ${if (regRol == "Docente") "2026-DOC" else "2026-ALU"})",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            regError = null
+                            if (!ValidadorRegistro.correoGoogleValido(regEmail)) {
+                                regError = "Ingresa una cuenta Google válida (@gmail.com) para enviar el código."
+                                return@OutlinedButton
+                            }
+                            scope.launch {
+                                enviandoCodigo = true
+                                val codigo = ValidadorRegistro.generarCodigoVerificador6Digitos()
+                                codigoCorreoGenerado = codigo
+                                val emailDestino = regEmail.trim()
+                                var estadoEnvio = "respaldo_local"
+                                try {
+                                    val resp = BackendClient.crearServicio().enviarCodigoVerificacion(
+                                        mapOf(
+                                            "correo" to emailDestino,
+                                            "nombre" to regNombre.trim(),
+                                            "rol" to regRol,
+                                            "codigo" to codigo
+                                        )
+                                    )
+                                    estadoEnvio = resp["estado"] ?: "respaldo_local"
+                                } catch (_: Exception) {
+                                }
+
+                                val tituloNotif = "Correo Google: Código Verificador ESFOCAR"
+                                val msgNotif = "Para $emailDestino: tu código verificador es $codigo"
+                                NotificacionHelper.mostrarNotificacion(context, tituloNotif, msgNotif)
+
+                                avisoCodigoCorreo = if (estadoEnvio == "enviado_gmail") {
+                                    "Código enviado a tu correo Google ($emailDestino)."
+                                } else {
+                                    "Correo generado para $emailDestino — Código verificador recibido: $codigo"
+                                }
+                                enviandoCodigo = false
+                            }
+                        },
+                        enabled = !enviandoCodigo,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (enviandoCodigo) "Enviando código..." else "Enviar Código Verificador a Correo Google")
+                    }
+
+                    avisoCodigoCorreo?.let { aviso ->
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = aviso,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF1B5E20),
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = regCodigoCorreoIngresado,
+                        onValueChange = {
+                            regCodigoCorreoIngresado = it.filter { ch -> ch.isDigit() }.take(6)
+                            regError = null
+                        },
+                        label = { Text("Código Verificador recibido en tu correo") },
+                        placeholder = { Text("6 dígitos") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -637,18 +745,25 @@ fun AuthScreen(
                             regError = null
                             regExito = null
 
-                            // VALIDACIONES SENCILLAS Y DIDÁCTICAS:
-                            if (regNombre.trim().length < 3) {
-                                regError = "El nombre debe tener al menos 3 caracteres."
+                            if (!ValidadorRegistro.nombreYApellidoValido(regNombre)) {
+                                regError = "Debes ingresar nombre y apellido."
                                 return@Button
                             }
                             val rutFormateado = formatearRutAutomatico(regRut)
                             if (!rutFormateado.contains("-") || rutFormateado.length < 9) {
-                                regError = "Ingrese un RUT válido (ej: 21.456.147-0)."
+                                regError = "Ingrese un RUT válido (ej: 22.456.789-0)."
                                 return@Button
                             }
-                            if (!regEmail.contains("@") || !regEmail.contains(".")) {
-                                regError = "Ingrese un correo institucional válido (debe contener @ y .)."
+                            if (!ValidadorRegistro.correoGoogleValido(regEmail)) {
+                                regError = "El correo debe ser una cuenta Google válida (@gmail.com)."
+                                return@Button
+                            }
+                            if (!ValidadorRegistro.codigoInstitucionalValido(regCodigoInstitucional, regRol)) {
+                                regError = "Código de autorización Carabineros inválido para $regRol."
+                                return@Button
+                            }
+                            if (codigoCorreoGenerado == null || regCodigoCorreoIngresado.trim() != codigoCorreoGenerado) {
+                                regError = "Debes ingresar el código verificador enviado a tu correo Google."
                                 return@Button
                             }
                             if (regClave.length < 6) {
@@ -660,8 +775,19 @@ fun AuthScreen(
                                 return@Button
                             }
 
-                            // Si todo es válido, guardamos en la base de datos Room SQLite
                             scope.launch {
+                                val rutExistente = usuarioDao.buscarPorRutNormalizado(rutFormateado)
+                                if (rutExistente != null) {
+                                    regError = "Este RUT ya está utilizado."
+                                    return@launch
+                                }
+                                val emailFinal = regEmail.trim().lowercase(Locale.getDefault())
+                                val correoExistente = usuarioDao.buscarPorEmail(emailFinal)
+                                if (correoExistente != null) {
+                                    regError = "Este correo ya está utilizado."
+                                    return@launch
+                                }
+
                                 val fechaHoy = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
                                 val escalafonSegunRol = if (regRol == "Docente") {
                                     "Profesor Instructor ESFOCAR"
@@ -669,10 +795,10 @@ fun AuthScreen(
                                     "Aspirante a Carabinero"
                                 }
 
-                                val emailFinal = regEmail.trim()
                                 val nombreFinal = regNombre.trim()
                                 val rolFinal = regRol
                                 val fotoFinal = regFotoRuta
+                                val verificadorFinal = "${regCodigoInstitucional.trim().uppercase()}-$codigoCorreoGenerado"
 
                                 val nuevoUsuario = Usuario(
                                     rut = rutFormateado,
@@ -682,23 +808,31 @@ fun AuthScreen(
                                     rol = rolFinal,
                                     escalafon = escalafonSegunRol,
                                     fechaRegistro = fechaHoy,
-                                    fotoPerfil = fotoFinal
+                                    fotoPerfil = fotoFinal,
+                                    codigoVerificador = verificadorFinal
                                 )
-                                usuarioDao.insertar(nuevoUsuario)
+                                try {
+                                    usuarioDao.insertar(nuevoUsuario)
+                                } catch (_: Exception) {
+                                    regError = "Este RUT ya está utilizado."
+                                    return@launch
+                                }
 
-                                // Activamos el mensaje y diálogo emergente de agradecimiento con el logo
                                 nombreRecienRegistrado = nombreFinal
                                 correoRecienRegistrado = emailFinal
                                 rolRecienRegistrado = rolFinal
                                 fotoRecienRegistrada = fotoFinal
                                 mostrarAgradecimiento = true
 
-                                regExito = "¡Usuario ($rolFinal) registrado con éxito en SQLite!"
+                                regExito = "¡Usuario ($rolFinal) verificado y registrado en SQLite!"
 
-                                // Limpiamos los campos
                                 regNombre = ""
                                 regRut = ""
-                                regEmail = "alumno@esfocar.cl"
+                                regEmail = "esfocar.alumno@gmail.com"
+                                regCodigoInstitucional = ""
+                                regCodigoCorreoIngresado = ""
+                                codigoCorreoGenerado = null
+                                avisoCodigoCorreo = null
                                 regClave = ""
                                 regConfirmarClave = ""
                                 regRol = "Alumno"

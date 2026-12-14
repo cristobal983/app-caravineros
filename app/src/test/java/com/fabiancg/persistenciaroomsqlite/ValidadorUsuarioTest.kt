@@ -1,5 +1,6 @@
 package com.fabiancg.persistenciaroomsqlite
 
+import com.fabiancg.persistenciaroomsqlite.logic.ValidadorRegistro
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -115,5 +116,20 @@ class ValidadorUsuarioTest {
     @Test
     fun nombreInvalido_vacio() {
         assertFalse("Nombre vacío debe ser inválido", nombreEsValido(""))
+    }
+
+    @Test
+    fun registro_exigeNombreYApellido() {
+        assertTrue(ValidadorRegistro.nombreYApellidoValido("Juan Perez"))
+        assertFalse(ValidadorRegistro.nombreYApellidoValido("Juan"))
+    }
+
+    @Test
+    fun registro_validaCorreoGoogleYCodigoInstitucional() {
+        assertTrue(ValidadorRegistro.correoGoogleValido("juan.perez@gmail.com"))
+        assertFalse(ValidadorRegistro.correoGoogleValido("juan@esfocar.cl"))
+        assertTrue(ValidadorRegistro.codigoInstitucionalValido("2026-DOC", "Docente"))
+        assertTrue(ValidadorRegistro.codigoInstitucionalValido("2026-ALU", "Alumno"))
+        assertFalse(ValidadorRegistro.codigoInstitucionalValido("2026-ALU", "Docente"))
     }
 }

@@ -63,12 +63,12 @@ sealed class NavigationItem(
             return if (esDocente) {
                 listOf(Home, Materias, Documents, Alertas, Asistente, Comunicados, Feriados, Admin, Profile)
             } else {
-                listOf(Home, Documents, Alertas, Asistente, Comunicados, Feriados, Profile)
+                listOf(Home, Materias, Documents, Alertas, Asistente, Comunicados, Feriados, Profile)
             }
         }
 
         // Elementos predeterminados
         val bottomBarItems = listOf(Home, Documents, Feriados, Profile)
-        val drawerItems = listOf(Home, Documents, Alertas, Asistente, Comunicados, Feriados, Profile)
+        val drawerItems = listOf(Home, Materias, Documents, Alertas, Asistente, Comunicados, Feriados, Profile)
     }
 }

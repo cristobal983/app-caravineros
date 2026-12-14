@@ -1,8 +1,11 @@
 package com.fabiancg.persistenciaroomsqlite.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -25,13 +28,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,11 +64,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.fabiancg.persistenciaroomsqlite.AlertaItem
 import com.fabiancg.persistenciaroomsqlite.AppDatabase
 import com.fabiancg.persistenciaroomsqlite.MateriaItem
 import com.fabiancg.persistenciaroomsqlite.MaterialEstudioItem
 import com.fabiancg.persistenciaroomsqlite.NotificacionHelper
+import com.fabiancg.persistenciaroomsqlite.RetroalimentacionItem
 import com.fabiancg.persistenciaroomsqlite.Usuario
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,6 +87,7 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
     val db = remember { AppDatabase.getDatabase(context) }
     val materiaDao = remember { db.materiaDao() }
     val materialDao = remember { db.materialEstudioDao() }
+    val retroDao = remember { db.retroalimentacionDao() }
     val alertaDao = remember { db.alertaDao() }
     val scope = rememberCoroutineScope()
 
@@ -85,52 +96,16 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
             usuarioActivo?.rol.equals("Admin", ignoreCase = true)
     }
 
-    if (!esDocente) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Acceso exclusivo para Docentes",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Solo los docentes pueden crear ramos y subir material de estudio. Puedes estudiar todo el contenido desde el Asistente IA.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
-            }
-        }
-        return
-    }
-
     val materias by materiaDao.obtenerTodas().collectAsState(initial = emptyList())
     val todosMateriales by materialDao.obtenerTodos().collectAsState(initial = emptyList())
+    val todasRetro by retroDao.obtenerTodas().collectAsState(initial = emptyList())
 
+    var soloMisRamos by remember { mutableStateOf(false) }
     var materiaSeleccionada by remember { mutableStateOf<MateriaItem?>(null) }
     var mostrarDialogoNuevaMateria by remember { mutableStateOf(false) }
     var mostrarDialogoNuevoMaterial by remember { mutableStateOf(false) }
+    var mostrarDialogoEditarFechas by remember { mutableStateOf(false) }
+    var mostrarDialogoEntregarNota by remember { mutableStateOf(false) }
     var materiaAEliminar by remember { mutableStateOf<MateriaItem?>(null) }
     var materialAEliminar by remember { mutableStateOf<MaterialEstudioItem?>(null) }
 
@@ -138,29 +113,56 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
         materiaSeleccionada?.let { sel -> materias.firstOrNull { it.id == sel.id } }
     }
 
+    // Cada docente administra los ramos que creo (si docenteId == 0 por compatibilidad, cualquiera docente)
+    val esDuenoDelRamo = remember(esDocente, materiaActual, usuarioActivo) {
+        if (!esDocente || materiaActual == null) false
+        else materiaActual.docenteId == 0 ||
+            materiaActual.docenteId == (usuarioActivo?.id ?: -1) ||
+            materiaActual.docenteAutor.equals(usuarioActivo?.nombre ?: "", ignoreCase = true)
+    }
+
+    val materiasVisibles = remember(materias, soloMisRamos, esDocente, usuarioActivo) {
+        if (esDocente && soloMisRamos) {
+            materias.filter {
+                it.docenteId == (usuarioActivo?.id ?: -1) ||
+                    it.docenteAutor.equals(usuarioActivo?.nombre ?: "", ignoreCase = true)
+            }
+        } else {
+            materias
+        }
+    }
+
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    if (materiaActual == null) {
-                        mostrarDialogoNuevaMateria = true
-                    } else {
-                        mostrarDialogoNuevoMaterial = true
-                    }
-                },
-                containerColor = MaterialTheme.colorScheme.primary
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = if (materiaActual == null) "Agregar ramo" else "Agregar material",
-                    tint = MaterialTheme.colorScheme.onPrimary
-                )
+            if (esDocente && materiaActual == null) {
+                FloatingActionButton(
+                    onClick = { mostrarDialogoNuevaMateria = true },
+                    containerColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Agregar ramo",
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            } else if (esDuenoDelRamo) {
+                FloatingActionButton(
+                    onClick = { mostrarDialogoNuevoMaterial = true },
+                    containerColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Agregar material",
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
             }
         }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
@@ -183,30 +185,50 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Gestion de ramos y material de estudio (Solo Docente)",
+                            text = if (esDocente)
+                                "Crea tus ramos, sube material, fechas y evalua"
+                            else
+                                "Consulta tus ramos, docente, fechas, material y notas",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Button(
-                    onClick = { mostrarDialogoNuevaMateria = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Agregar Ramo / Materia")
+                if (esDocente) {
+                    Button(
+                        onClick = { mostrarDialogoNuevaMateria = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Crear Nuevo Ramo")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !soloMisRamos,
+                            onClick = { soloMisRamos = false },
+                            label = { Text("Todos los ramos (${materias.size})") }
+                        )
+                        FilterChip(
+                            selected = soloMisRamos,
+                            onClick = { soloMisRamos = true },
+                            label = { Text("Mis ramos") }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (materias.isEmpty()) {
+                if (materiasVisibles.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Aun no hay ramos creados.\nPresiona 'Agregar Ramo / Materia' para comenzar.",
+                            text = if (esDocente)
+                                "Aun no hay ramos en esta vista.\nPresiona 'Crear Nuevo Ramo' para comenzar."
+                            else
+                                "Aun no hay ramos publicados por los docentes.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -216,8 +238,19 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(bottom = 84.dp)
                     ) {
-                        items(materias, key = { it.id }) { materia ->
-                            val cantidadMaterial = todosMateriales.count { it.materiaId == materia.id }
+                        items(materiasVisibles, key = { it.id }) { materia ->
+                            val cantMaterial = todosMateriales.count { it.materiaId == materia.id }
+                            val cantNotas = todasRetro.count {
+                                it.materiaId == materia.id ||
+                                    it.asignatura.equals(materia.codigo, ignoreCase = true) ||
+                                    it.asignatura.equals(materia.nombre, ignoreCase = true)
+                            }
+                            val puedeGestionar = esDocente && (
+                                materia.docenteId == 0 ||
+                                    materia.docenteId == (usuarioActivo?.id ?: -1) ||
+                                    materia.docenteAutor.equals(usuarioActivo?.nombre ?: "", ignoreCase = true)
+                                )
+
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -227,39 +260,58 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
                                 ),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${materia.codigo} - ${materia.nombre}",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        if (materia.descripcion.isNotBlank()) {
-                                            Spacer(modifier = Modifier.height(4.dp))
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = materia.descripcion,
-                                                style = MaterialTheme.typography.bodySmall
+                                                text = "${materia.codigo} - ${materia.nombre}",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "Seccion: ${materia.seccion}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
-                                        Spacer(modifier = Modifier.height(6.dp))
+                                        if (puedeGestionar) {
+                                            IconButton(onClick = { materiaAEliminar = materia }) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = "Eliminar ramo",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Docente: ${materia.docenteAutor}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "Fechas evaluaciones: ${materia.fechasEvaluacion}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (materia.descripcion.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = "$cantidadMaterial material(es) de estudio • Toca para abrir",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
+                                            text = materia.descripcion,
+                                            style = MaterialTheme.typography.bodySmall
                                         )
                                     }
-                                    IconButton(onClick = { materiaAEliminar = materia }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = "Eliminar ramo",
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "$cantMaterial material(es) • $cantNotas evaluacion(es) • Toca para ver",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                             }
                         }
@@ -268,6 +320,13 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
             } else {
                 val materialesDelRamo = remember(todosMateriales, materiaActual.id) {
                     todosMateriales.filter { it.materiaId == materiaActual.id }
+                }
+                val retroDelRamo = remember(todasRetro, materiaActual) {
+                    todasRetro.filter {
+                        it.materiaId == materiaActual.id ||
+                            it.asignatura.equals(materiaActual.codigo, ignoreCase = true) ||
+                            it.asignatura.equals(materiaActual.nombre, ignoreCase = true)
+                    }
                 }
 
                 Row(
@@ -288,46 +347,101 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Material de clases y estudio",
+                            text = "Seccion: ${materiaActual.seccion} • Docente: ${materiaActual.docenteAutor}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (esDuenoDelRamo) {
+                        IconButton(onClick = { mostrarDialogoEditarFechas = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Editar fechas y seccion"
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Docente encargado: ${materiaActual.docenteAutor} (${materiaActual.seccion})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Evaluaciones: ${materiaActual.fechasEvaluacion}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Button(
-                    onClick = { mostrarDialogoNuevoMaterial = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Agregar Material a ${materiaActual.codigo}")
+                if (esDuenoDelRamo) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { mostrarDialogoNuevoMaterial = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Subir Material")
+                        }
+                        OutlinedButton(
+                            onClick = { mostrarDialogoEntregarNota = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.AssignmentTurnedIn, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Entregar Nota")
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (materialesDelRamo.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 84.dp)
+                ) {
+                    item {
                         Text(
-                            text = "Este ramo aun no tiene material cargado.\nAgrega apuntes o guias para clases y para que la IA genere cuestionarios.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "Material de Clases y Estudio (${materialesDelRamo.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = PaddingValues(bottom = 84.dp)
-                    ) {
-                        items(materialesDelRamo, key = { it.id }) { mat ->
+
+                    if (materialesDelRamo.isEmpty()) {
+                        item {
+                            Text(
+                                text = "El docente aun no sube material en este ramo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(materialesDelRamo, key = { "mat_${it.id}" }) { mat ->
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Row(
@@ -342,32 +456,98 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "${mat.tipo} • ${mat.fechaCarga}",
+                                                text = "${mat.tipo} • Subido el ${mat.fechaCarga}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
-                                        IconButton(onClick = { materialAEliminar = mat }) {
-                                            Icon(
-                                                imageVector = Icons.Default.Delete,
-                                                contentDescription = "Eliminar material",
-                                                tint = MaterialTheme.colorScheme.error
+                                        if (esDuenoDelRamo) {
+                                            IconButton(onClick = { materialAEliminar = mat }) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = "Eliminar material",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(text = mat.contenido, style = MaterialTheme.typography.bodySmall)
+                                    if (!mat.rutaArchivo.isNullOrBlank() && !mat.nombreArchivo.isNullOrBlank()) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        OutlinedButton(
+                                            onClick = { abrirArchivoMaterial(context, mat.rutaArchivo) }
+                                        ) {
+                                            Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Abrir ${mat.nombreArchivo}")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Notas y Retroalimentacion Inmediata (${retroDelRamo.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (retroDelRamo.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Aun no hay notas ni retroalimentaciones publicadas en este ramo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(retroDelRamo, key = { "retro_${it.id}" }) { r ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = r.evaluacion,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = "Alumno / Seccion: ${r.alumnoObjetivo}",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                        Card(
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
+                                        ) {
+                                            Text(
+                                                text = "Nota: ${r.nota}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                             )
                                         }
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
+                                    Text(text = r.comentario, style = MaterialTheme.typography.bodySmall)
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = mat.contenido,
-                                        style = MaterialTheme.typography.bodySmall
+                                        text = "Entregada por ${r.docenteAutor} • ${r.fecha}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    if (!mat.nombreArchivo.isNullOrBlank()) {
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = "Adjunto: ${mat.nombreArchivo}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -380,19 +560,84 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
     if (mostrarDialogoNuevaMateria) {
         DialogoNuevaMateria(
             onDismiss = { mostrarDialogoNuevaMateria = false },
-            onGuardar = { codigo, nombre, descripcion ->
+            onGuardar = { codigo, nombre, seccion, fechas, descripcion ->
                 scope.launch {
                     val fechaActual = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
                     materiaDao.insertar(
                         MateriaItem(
                             codigo = codigo.uppercase(),
                             nombre = nombre,
+                            seccion = seccion,
+                            fechasEvaluacion = fechas,
                             descripcion = descripcion,
+                            docenteId = usuarioActivo?.id ?: 0,
                             docenteAutor = usuarioActivo?.nombre ?: "Docente ESFOCAR",
                             fechaCreacion = fechaActual
                         )
                     )
                     mostrarDialogoNuevaMateria = false
+                }
+            }
+        )
+    }
+
+    if (mostrarDialogoEditarFechas && materiaActual != null) {
+        DialogoEditarRamo(
+            materia = materiaActual,
+            onDismiss = { mostrarDialogoEditarFechas = false },
+            onGuardar = { nuevaSeccion, nuevasFechas, nuevaDesc ->
+                scope.launch {
+                    materiaDao.actualizar(
+                        materiaActual.copy(
+                            seccion = nuevaSeccion,
+                            fechasEvaluacion = nuevasFechas,
+                            descripcion = nuevaDesc
+                        )
+                    )
+                    mostrarDialogoEditarFechas = false
+                }
+            }
+        )
+    }
+
+    if (mostrarDialogoEntregarNota && materiaActual != null) {
+        DialogoNotaInmediataRamo(
+            nombreRamo = "${materiaActual.codigo} - ${materiaActual.nombre}",
+            seccionPorDefecto = materiaActual.seccion,
+            onDismiss = { mostrarDialogoEntregarNota = false },
+            onGuardar = { evaluacion, alumnoObjetivo, nota, comentario ->
+                scope.launch {
+                    val fechaActual = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
+                    val nombreDocente = usuarioActivo?.nombre ?: "Docente ESFOCAR"
+
+                    retroDao.insertar(
+                        RetroalimentacionItem(
+                            materiaId = materiaActual.id,
+                            asignatura = "${materiaActual.codigo} - ${materiaActual.nombre}",
+                            evaluacion = evaluacion,
+                            alumnoObjetivo = alumnoObjetivo,
+                            nota = nota,
+                            comentario = comentario,
+                            docenteAutor = nombreDocente,
+                            fecha = fechaActual
+                        )
+                    )
+
+                    val tituloAlerta = "Nota y retroalimentacion en ${materiaActual.codigo}"
+                    val msgAlerta = "Prof. $nombreDocente entrego nota ($nota) y retroalimentacion en $evaluacion para $alumnoObjetivo."
+                    alertaDao.insertar(
+                        AlertaItem(
+                            titulo = tituloAlerta,
+                            mensaje = msgAlerta,
+                            tipo = "RETROALIMENTACION",
+                            autor = nombreDocente,
+                            destinatario = "Docentes y Alumnos",
+                            fecha = fechaActual,
+                            leida = false
+                        )
+                    )
+                    NotificacionHelper.mostrarNotificacion(context, tituloAlerta, msgAlerta)
+                    mostrarDialogoEntregarNota = false
                 }
             }
         )
@@ -422,8 +667,8 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
                         )
                     )
 
-                    val tituloAlerta = "Nuevo material en ${materiaActual.nombre}"
-                    val msgAlerta = "El docente $nombreDocente subio '$titulo' ($tipo) para estudio en clase."
+                    val tituloAlerta = "Nuevo material en ${materiaActual.nombre} (${materiaActual.seccion})"
+                    val msgAlerta = "El docente $nombreDocente subio '$titulo' ($tipo) para estudio de los alumnos."
                     alertaDao.insertar(
                         AlertaItem(
                             titulo = tituloAlerta,
@@ -486,16 +731,18 @@ fun MateriasScreen(usuarioActivo: Usuario?) {
 @Composable
 private fun DialogoNuevaMateria(
     onDismiss: () -> Unit,
-    onGuardar: (codigo: String, nombre: String, descripcion: String) -> Unit
+    onGuardar: (codigo: String, nombre: String, seccion: String, fechas: String, descripcion: String) -> Unit
 ) {
     var codigo by remember { mutableStateOf("") }
     var nombre by remember { mutableStateOf("") }
+    var seccion by remember { mutableStateOf("Sección 004D") }
+    var fechas by remember { mutableStateOf("Prueba 1: 20/12/2026") }
     var descripcion by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Agregar Ramo / Materia", fontWeight = FontWeight.Bold) },
+        title = { Text("Crear Ramo", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -509,6 +756,21 @@ private fun DialogoNuevaMateria(
                     value = nombre,
                     onValueChange = { nombre = it; error = null },
                     label = { Text("Nombre del ramo") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = seccion,
+                    onValueChange = { seccion = it; error = null },
+                    label = { Text("Seccion (ej: Sección 004D)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = fechas,
+                    onValueChange = { fechas = it; error = null },
+                    label = { Text("Fechas de evaluaciones") },
+                    placeholder = { Text("Ej: Prueba 1: 18/12 - Examen: 28/12") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -529,9 +791,138 @@ private fun DialogoNuevaMateria(
                 when {
                     codigo.isBlank() -> error = "Ingresa el codigo del ramo"
                     nombre.isBlank() -> error = "Ingresa el nombre del ramo"
-                    else -> onGuardar(codigo.trim(), nombre.trim(), descripcion.trim())
+                    seccion.isBlank() -> error = "Ingresa la seccion"
+                    fechas.isBlank() -> error = "Ingresa las fechas de evaluacion"
+                    else -> onGuardar(codigo.trim(), nombre.trim(), seccion.trim(), fechas.trim(), descripcion.trim())
                 }
             }) { Text("Guardar Ramo") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
+}
+
+@Composable
+private fun DialogoEditarRamo(
+    materia: MateriaItem,
+    onDismiss: () -> Unit,
+    onGuardar: (seccion: String, fechas: String, descripcion: String) -> Unit
+) {
+    var seccion by remember { mutableStateOf(materia.seccion) }
+    var fechas by remember { mutableStateOf(materia.fechasEvaluacion) }
+    var descripcion by remember { mutableStateOf(materia.descripcion) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Editar Seccion y Fechas", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = seccion,
+                    onValueChange = { seccion = it },
+                    label = { Text("Seccion") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = fechas,
+                    onValueChange = { fechas = it },
+                    label = { Text("Fechas de evaluaciones") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = descripcion,
+                    onValueChange = { descripcion = it },
+                    label = { Text("Descripcion") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                onGuardar(
+                    seccion.ifBlank { materia.seccion }.trim(),
+                    fechas.ifBlank { materia.fechasEvaluacion }.trim(),
+                    descripcion.trim()
+                )
+            }) { Text("Actualizar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        }
+    )
+}
+
+@Composable
+private fun DialogoNotaInmediataRamo(
+    nombreRamo: String,
+    seccionPorDefecto: String,
+    onDismiss: () -> Unit,
+    onGuardar: (evaluacion: String, alumnoObjetivo: String, nota: String, comentario: String) -> Unit
+) {
+    var evaluacion by remember { mutableStateOf("") }
+    var alumnoObjetivo by remember { mutableStateOf(seccionPorDefecto) }
+    var nota by remember { mutableStateOf("") }
+    var comentario by remember { mutableStateOf("") }
+    var errorForm by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Entregar Nota ($nombreRamo)", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = evaluacion,
+                    onValueChange = { evaluacion = it; errorForm = null },
+                    label = { Text("Evaluacion (ej: Prueba 1)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = alumnoObjetivo,
+                    onValueChange = { alumnoObjetivo = it },
+                    label = { Text("Alumno o Seccion") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = nota,
+                    onValueChange = { nota = it; errorForm = null },
+                    label = { Text("Nota (1.0 a 7.0)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = comentario,
+                    onValueChange = { comentario = it; errorForm = null },
+                    label = { Text("Retroalimentacion inmediata") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                errorForm?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val notaNum = nota.replace(',', '.').toDoubleOrNull()
+                when {
+                    evaluacion.isBlank() -> errorForm = "Ingresa la evaluacion"
+                    notaNum == null || notaNum < 1.0 || notaNum > 7.0 ->
+                        errorForm = "Ingresa una nota valida entre 1.0 y 7.0"
+                    comentario.isBlank() -> errorForm = "Ingresa la retroalimentacion"
+                    else -> onGuardar(
+                        evaluacion.trim(),
+                        alumnoObjetivo.ifBlank { seccionPorDefecto }.trim(),
+                        nota.trim(),
+                        comentario.trim()
+                    )
+                }
+            }) { Text("Entregar Nota y Alertar") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancelar") }
@@ -658,5 +1049,33 @@ private suspend fun copiarArchivoMaterial(context: Context, uri: Uri): Pair<Stri
         } catch (_: Exception) {
             null
         }
+    }
+}
+
+private fun abrirArchivoMaterial(context: Context, rutaArchivo: String) {
+    try {
+        val archivo = File(rutaArchivo)
+        if (!archivo.exists()) {
+            Toast.makeText(context, "Archivo no encontrado", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            archivo
+        )
+        val mime = when {
+            rutaArchivo.endsWith(".pdf", ignoreCase = true) -> "application/pdf"
+            rutaArchivo.endsWith(".docx", ignoreCase = true) -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            rutaArchivo.endsWith(".doc", ignoreCase = true) -> "application/msword"
+            else -> "*/*"
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Abrir material de estudio"))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Instala un visor PDF o Word para abrir este archivo", Toast.LENGTH_SHORT).show()
     }
 }

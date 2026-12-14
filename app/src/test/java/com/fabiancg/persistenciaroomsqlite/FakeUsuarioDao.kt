@@ -1,5 +1,6 @@
 package com.fabiancg.persistenciaroomsqlite
 
+import com.fabiancg.persistenciaroomsqlite.logic.ValidadorRegistro
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -11,8 +12,13 @@ class FakeUsuarioDao : UsuarioDao {
     var llamadasLogin = 0
 
     override suspend fun insertar(usuario: Usuario): Long {
+        if (buscarPorRutNormalizado(usuario.rut) != null) {
+            throw IllegalStateException("Este RUT ya está utilizado.")
+        }
+        if (buscarPorEmail(usuario.email) != null) {
+            throw IllegalStateException("Este correo ya está utilizado.")
+        }
         llamadasInsertar++
-        // Simular autoincremento de ID
         val nuevoId = (usuarios.maxOfOrNull { it.id } ?: 0) + 1
         val usuarioConId = usuario.copy(id = nuevoId)
         usuarios.add(usuarioConId)
@@ -29,9 +35,22 @@ class FakeUsuarioDao : UsuarioDao {
 
     override suspend fun iniciarSesion(login: String, clave: String): Usuario? {
         llamadasLogin++
+        val normLogin = ValidadorRegistro.normalizarRut(login)
         return usuarios.firstOrNull {
-            (it.email == login || it.rut == login) && it.contrasena == clave
+            (it.email.equals(login, ignoreCase = true) ||
+                it.rut == login ||
+                ValidadorRegistro.normalizarRut(it.rut) == normLogin) &&
+                it.contrasena == clave
         }
+    }
+
+    override suspend fun buscarPorRutNormalizado(rut: String): Usuario? {
+        val norm = ValidadorRegistro.normalizarRut(rut)
+        return usuarios.firstOrNull { ValidadorRegistro.normalizarRut(it.rut) == norm }
+    }
+
+    override suspend fun buscarPorEmail(email: String): Usuario? {
+        return usuarios.firstOrNull { it.email.equals(email, ignoreCase = true) }
     }
 
     override suspend fun obtenerPorId(id: Int): Usuario? {

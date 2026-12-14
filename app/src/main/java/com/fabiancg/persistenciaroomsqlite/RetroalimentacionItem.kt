@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 data class RetroalimentacionItem(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
+    val materiaId: Int = 0,
     val asignatura: String,
     val evaluacion: String,
     val alumnoObjetivo: String = "Todos los Alumnos",

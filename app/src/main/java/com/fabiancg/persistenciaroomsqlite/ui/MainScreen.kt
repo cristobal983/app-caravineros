@@ -119,8 +119,8 @@ fun MainScreen() {
     // Ruta actual de navegación
     var seccionActual by rememberSaveable { mutableStateOf("home") }
 
-    // Seguridad: Si la cuenta es Alumno y estaba intentando acceder a Admin o Materias, redirige a Inicio
-    if (!esDocente && (seccionActual == NavigationItem.Admin.route || seccionActual == NavigationItem.Materias.route)) {
+    // Seguridad: Si la cuenta es Alumno y estaba intentando acceder a Admin, redirige a Inicio
+    if (!esDocente && seccionActual == NavigationItem.Admin.route) {
         seccionActual = NavigationItem.Home.route
     }
 
@@ -336,19 +336,7 @@ fun MainScreen() {
                                     )
                                 }
                                 NavigationItem.Materias.route -> {
-                                    if (esDocente) {
-                                        MateriasScreen(usuarioActivo = usuarioActivo)
-                                    } else {
-                                        HomeScreen(
-                                            usuario = usuarioActivo,
-                                            onIrADocumentos = { seccionActual = NavigationItem.Documents.route },
-                                            onIrAMaterias = { seccionActual = NavigationItem.Materias.route },
-                                            onIrAComunicados = { seccionActual = NavigationItem.Comunicados.route },
-                                            onIrAAlertas = { seccionActual = NavigationItem.Alertas.route },
-                                            onIrAAsistente = { seccionActual = NavigationItem.Asistente.route },
-                                            onIrAPerfil = { seccionActual = NavigationItem.Profile.route }
-                                        )
-                                    }
+                                    MateriasScreen(usuarioActivo = usuarioActivo)
                                 }
                                 NavigationItem.Documents.route -> {
                                     DocumentsScreen(usuarioActivo = usuarioActivo)

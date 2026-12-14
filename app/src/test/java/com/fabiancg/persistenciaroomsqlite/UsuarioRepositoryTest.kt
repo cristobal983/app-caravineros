@@ -168,4 +168,20 @@ class UsuarioRepositoryTest {
         assertEquals("Solo debe haber 1 alumno", 1, listaAlumnos.size)
         assertEquals("Alumno", listaAlumnos.first().rol)
     }
+
+    @Test
+    fun insertarUsuario_conRutDuplicado_lanzaErrorYNoDuplica() = runBlocking {
+        val fake = FakeUsuarioDao()
+        fake.insertar(usuarioEsfocar(rut = "22.456.789-0", email = "uno@gmail.com"))
+
+        var fallo = false
+        try {
+            fake.insertar(usuarioEsfocar(rut = "22456789-0", email = "otro@gmail.com"))
+        } catch (_: IllegalStateException) {
+            fallo = true
+        }
+
+        assertEquals(true, fallo)
+        assertEquals(1, fake.contarUsuarios())
+    }
 }

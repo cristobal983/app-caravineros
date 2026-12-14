@@ -9,7 +9,10 @@ data class MateriaItem(
     val id: Int = 0,
     val codigo: String,
     val nombre: String,
+    val seccion: String = "Sección 004D",
+    val fechasEvaluacion: String = "Por definir",
     val descripcion: String,
+    val docenteId: Int = 0,
     val docenteAutor: String,
     val fechaCreacion: String
 )

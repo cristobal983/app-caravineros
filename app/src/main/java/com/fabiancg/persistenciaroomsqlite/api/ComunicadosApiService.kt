@@ -21,6 +21,9 @@ interface ComunicadosApiService {
 
     @DELETE("api/comunicados/{id}")
     suspend fun eliminar(@Path("id") id: Long): Response<Unit>
+
+    @POST("api/verificacion/enviar")
+    suspend fun enviarCodigoVerificacion(@Body datos: Map<String, String>): Map<String, String>
 }
 
 object BackendClient {
